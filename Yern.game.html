@@ -1,0 +1,151 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mobile 3D Car Game</title>
+<style>
+body { margin:0; overflow:hidden; background:black; }
+#score {
+ position:absolute;
+ top:10px;
+ left:10px;
+ color:white;
+ font-size:20px;
+ font-family:Arial;
+}
+#gameOver {
+ position:absolute;
+ top:50%;
+ left:50%;
+ transform:translate(-50%,-50%);
+ color:white;
+ font-size:30px;
+ display:none;
+}
+</style>
+</head>
+<body>
+
+<div id="score">Score: 0</div>
+<div id="gameOver">GAME OVER<br>Tap to Restart</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+let scene = new THREE.Scene();
+let camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+let renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Light
+let light = new THREE.DirectionalLight(0xffffff,1);
+light.position.set(0,10,5);
+scene.add(light);
+
+// Road
+let road = new THREE.Mesh(
+ new THREE.PlaneGeometry(10,200),
+ new THREE.MeshStandardMaterial({color:0x222222})
+);
+road.rotation.x = -Math.PI/2;
+scene.add(road);
+
+// 3D Car Model (Group)
+let car = new THREE.Group();
+
+// Body
+let body = new THREE.Mesh(
+ new THREE.BoxGeometry(1.5,0.5,3),
+ new THREE.MeshStandardMaterial({color:0xff0000})
+);
+body.position.y = 0.5;
+car.add(body);
+
+// Cabin
+let cabin = new THREE.Mesh(
+ new THREE.BoxGeometry(1,0.5,1.5),
+ new THREE.MeshStandardMaterial({color:0x880000})
+);
+cabin.position.set(0,1,0);
+car.add(cabin);
+
+car.position.z = 5;
+scene.add(car);
+
+// Camera
+camera.position.set(0,5,10);
+camera.rotation.x = -0.5;
+
+// Obstacles
+let obstacles=[];
+function createObstacle(){
+ let obs = new THREE.Mesh(
+  new THREE.BoxGeometry(1,1,1),
+  new THREE.MeshStandardMaterial({color:0x00ff00})
+ );
+ obs.position.set((Math.random()*6)-3,0.5,-100);
+ scene.add(obs);
+ obstacles.push(obs);
+}
+setInterval(createObstacle,1200);
+
+let speed=0.5;
+let score=0;
+let gameOver=false;
+
+// Sound
+let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playBeep(){
+ let osc = audioCtx.createOscillator();
+ osc.connect(audioCtx.destination);
+ osc.start();
+ osc.stop(audioCtx.currentTime+0.1);
+}
+
+// Touch Controls
+document.addEventListener("touchstart",(e)=>{
+ let x = e.touches[0].clientX;
+ if(x < window.innerWidth/2){
+   car.position.x -= 1;
+ }else{
+   car.position.x += 1;
+ }
+});
+
+// Restart
+document.body.addEventListener("click",()=>{
+ if(gameOver) location.reload();
+});
+
+// Game Loop
+function animate(){
+ if(gameOver) return;
+ requestAnimationFrame(animate);
+
+ obstacles.forEach((obs)=>{
+  obs.position.z += speed;
+
+  if(
+   Math.abs(obs.position.x - car.position.x) < 1 &&
+   Math.abs(obs.position.z - car.position.z) < 1.5
+  ){
+   document.getElementById("gameOver").style.display="block";
+   playBeep();
+   gameOver=true;
+  }
+
+  if(obs.position.z > 10){
+   score++;
+   document.getElementById("score").innerText="Score: "+score;
+  }
+ });
+
+ speed += 0.0005; // speed increase
+
+ renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
